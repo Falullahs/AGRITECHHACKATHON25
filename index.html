@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farm-in-a-Box | Deenor Agro Ltd</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Mermaid JS -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+
+    <!-- Google Fonts: Inter for clean, modern tech feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .mermaid { display: flex; justify-content: center; }
+        
+        /* Animations */
+        .animate-fade-in-up { animation: fadeInUp 0.8s ease-out forwards; opacity: 0; transform: translateY(20px); }
+        .animate-delay-100 { animation-delay: 0.1s; }
+        .animate-delay-200 { animation-delay: 0.2s; }
+        .animate-delay-300 { animation-delay: 0.3s; }
+        
+        @keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
+        
+        /* Custom Inputs */
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 24px; width: 24px; border-radius: 50%;
+            background: #4f46e5; cursor: pointer; margin-top: -10px; 
+            box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.4); border: 2px solid white;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 6px; cursor: pointer; background: #e0e7ff; border-radius: 4px;
+        }
+
+        /* 3D Flip Utilities */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        .flip-card-inner { transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; }
+        .flip-card-inner.flipped { transform: rotateY(180deg); }
+        
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        .glass-dark {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Navigation Hide Scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Infographic Specific Styles */
+        .chart-container { position: relative; width: 100%; height: 300px; }
+        .flow-box { background: white; border: 2px solid #E5E7EB; border-radius: 0.5rem; padding: 1rem; text-align: center; position: relative; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); z-index: 10; }
+        .flow-box.action { border-color: #3B82F6; border-left-width: 6px; }
+        .flow-box.input { border-color: #F59E0B; border-style: dashed; }
+        .flow-box.outcome { border-color: #10B981; background: #ECFDF5; }
+        
+        .decision-wrapper { width: 100px; height: 100px; margin: 0 auto; display: flex; align-items: center; justify-content: center; position: relative; }
+        .decision-diamond { width: 80px; height: 80px; background: #FFFBEB; border: 2px solid #F59E0B; transform: rotate(45deg); position: absolute; z-index: 1; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .decision-text { position: relative; z-index: 2; font-size: 0.75rem; font-weight: bold; color: #B45309; text-align: center; line-height: 1.1; }
+        
+        .connector-v { width: 2px; height: 30px; background: #9CA3AF; margin: 0 auto; }
+        .arrow-down::after { content: ''; display: block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 6px solid #9CA3AF; margin: 0 auto; }
+        
+        .h-flow-connector { flex-grow: 1; height: 2px; background: #9CA3AF; position: relative; min-width: 20px; align-self: center; }
+        .h-flow-arrow::after { content: '►'; position: absolute; right: -6px; top: -10px; color: #9CA3AF; font-size: 14px; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-500 selection:text-white">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICONS (Lucide Style) ---
+        const IconBase = ({ children, className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{children}</svg>;
+        const Sprout = ({ className }) => <IconBase className={className}><path d="M7 20h10" /><path d="M10 20c5.5-2.5.8-6.4 3-10" /><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.2.4-4.8-.3-1.1-.6-2.3-1.9-3.3-3.1 3.2-1.9 6.2-3.2 9.8-3.1 1.6.1 2.9.8 3.8 2" /></IconBase>;
+        const AlertTriangle = ({ className }) => <IconBase className={className}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></IconBase>;
+        const Users = ({ className }) => <IconBase className={className}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></IconBase>;
+        const TrendingUp = ({ className }) => <IconBase className={className}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></IconBase>;
+        const ShieldCheck = ({ className }) => <IconBase className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /><path d="m9 12 2 2 4-4" /></IconBase>;
+        const Droplets = ({ className }) => <IconBase className={className}><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.8-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" /><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" /></IconBase>;
+        const Camera = ({ className }) => <IconBase className={className}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></IconBase>;
+        const Cpu = ({ className }) => <IconBase className={className}><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /><path d="M15 2v2" /><path d="M15 20v2" /><path d="M2 15h2" /><path d="M2 9h2" /><path d="M20 15h2" /><path d="M20 9h2" /><path d="M9 2v2" /><path d="M9 20v2" /></IconBase>;
+        const CheckCircle = ({ className }) => <IconBase className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></IconBase>;
+        const Target = ({ className }) => <IconBase className={className}><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></IconBase>;
+        const DollarSign = ({ className }) => <IconBase className={className}><line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></IconBase>;
+        const Truck = ({ className }) => <IconBase className={className}><rect x="1" y="3" width="15" height="13" rx="2" ry="2" /><polygon points="16 8 20 8 23 11 23 16 16 16 16 8" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></IconBase>;
+        const Lock = ({ className }) => <IconBase className={className}><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></IconBase>;
+        const Unlock = ({ className }) => <IconBase className={className}><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></IconBase>;
+        const ChevronDown = ({ className }) => <IconBase className={className}><polyline points="6 9 12 15 18 9" /></IconBase>;
+        const PieChartIcon = ({ className }) => <IconBase className={className}><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /><path d="M22 12A10 10 0 0 0 12 2v10z" /></IconBase>;
+        const InfoIcon = ({ className }) => <IconBase className={className}><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></IconBase>;
+        const CloseIcon = ({ className }) => <IconBase className={className}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></IconBase>;
+        const MenuIcon = ({ className }) => <IconBase className={className}><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></IconBase>;
+
+        // --- COMPONENTS ---
+
+        // Mermaid Wrapper with Error Handling
+        const MermaidDiagram = ({ chart }) => {
+            useEffect(() => {
+                mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });
+                setTimeout(() => { mermaid.contentLoaded(); }, 500);
+            }, [chart]);
+            return (
+                <div className="mermaid bg-white p-6 rounded-2xl shadow-sm border border-slate-100 overflow-x-auto flex justify-center">
+                    {chart}
+                </div>
+            );
+        };
+
+        // Hero Section
+        const Hero = ({ onViewProposal, onViewInfographic }) => (
+            <div className="min-h-screen relative flex flex-col justify-center items-center overflow-hidden bg-slate-900">
+                {/* Modern Gradient Background */}
+                <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 opacity-90"></div>
+                <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
+                
+                {/* Animated Glows */}
+                <div className="absolute top-10 left-10 w-72 h-72 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
+                <div className="absolute bottom-10 right-10 w-72 h-72 bg-indigo-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
+
+                <div className="relative z-10 text-center px-4 max-w-5xl">
+                    <div className="inline-flex items-center justify-center p-3 mb-8 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl animate-fade-in-up">
+                        <Sprout className="w-10 h-10 text-emerald-400 mr-3" />
+                        <span className="text-xl font-bold text-white tracking-tight">Deenor Agro Ltd</span>
+                    </div>
+                    
+                    <h1 className="text-4xl md:text-7xl font-extrabold text-white mb-6 leading-tight tracking-tight animate-fade-in-up animate-delay-100">
+                        Farm-in-a-Box <span className="text-emerald-400">SCPaaS</span>
+                    </h1>
+                    
+                    <p className="text-lg md:text-2xl text-blue-100 mb-10 max-w-3xl mx-auto font-light leading-relaxed animate-fade-in-up animate-delay-200">
+                        Standardized Cultivation Protocols as a Service. <br/>
+                        <span className="font-medium text-white">"The McDonaldization of Indian Agriculture."</span>
+                    </p>
+                    
+                    <div className="flex flex-col sm:flex-row gap-5 justify-center animate-fade-in-up animate-delay-300">
+                        <button onClick={onViewProposal} className="group relative px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-white font-bold rounded-full shadow-lg shadow-emerald-500/30 transition-all transform hover:-translate-y-1 overflow-hidden">
+                            <span className="relative z-10 flex items-center justify-center">
+                                View Proposal <ChevronDown className="ml-2 w-5 h-5 -rotate-90 group-hover:translate-x-1 transition-transform"/>
+                            </span>
+                        </button>
+                        <button onClick={onViewInfographic} className="group relative px-8 py-4 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white font-bold rounded-full transition-all transform hover:-translate-y-1">
+                            <span className="flex items-center justify-center">
+                                <PieChartIcon className="mr-2 w-5 h-5 text-indigo-300"/> Data Infographic
+                            </span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div className="absolute bottom-8 text-center text-slate-400 text-sm animate-fade-in-up animate-delay-300">
+                    Prepared for National Agritech Hackathon 2025
+                </div>
+            </div>
+        );
+
+        // Executive Summary Card
+        const ExecCard = ({ icon, title, shortDesc, fullDesc, color }) => {
+            const [expanded, setExpanded] = useState(false);
+            const colorClasses = {
+                blue: "bg-blue-50 text-blue-600 ring-blue-200",
+                indigo: "bg-indigo-50 text-indigo-600 ring-indigo-200",
+                emerald: "bg-emerald-50 text-emerald-600 ring-emerald-200"
+            };
+
+            return (
+                <div 
+                    className={`bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 hover:shadow-xl transition-all duration-300 cursor-pointer group ${expanded ? `ring-2 ${colorClasses[color].split(' ')[2]}` : ''}`}
+                    onClick={() => setExpanded(!expanded)}
+                >
+                    <div className="flex flex-col items-start">
+                        <div className={`p-4 rounded-xl mb-6 ${colorClasses[color]} transition-colors`}>
+                            {React.cloneElement(icon, { className: "w-8 h-8" })}
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-blue-700 transition-colors">{title}</h3>
+                        <p className="text-slate-600 leading-relaxed mb-4">{shortDesc}</p>
+                        
+                        <div className={`overflow-hidden transition-all duration-500 ${expanded ? 'max-h-60 opacity-100 mt-2' : 'max-h-0 opacity-0'}`}>
+                            <p className="text-sm text-slate-500 border-t border-slate-100 pt-4 leading-relaxed bg-slate-50 p-3 rounded-lg">
+                                {fullDesc}
+                            </p>
+                        </div>
+                        
+                        <div className="mt-2 text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center group-hover:text-blue-600 transition-colors">
+                            {expanded ? 'Close' : 'Learn More'} <ChevronDown className={`ml-1 w-4 h-4 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}/>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Flip Card (Problem & SDG)
+        const FlipCard = ({ icon, title, frontText, backText, themeColor }) => {
+            const [isFlipped, setIsFlipped] = useState(false);
+            
+            // Map generic colors to Tailwind classes
+            const colors = {
+                red: { border: 'border-red-500', iconBg: 'bg-red-50', iconText: 'text-red-600', backBg: 'from-red-900 to-slate-900' },
+                orange: { border: 'border-orange-500', iconBg: 'bg-orange-50', iconText: 'text-orange-600', backBg: 'from-orange-900 to-slate-900' },
+                yellow: { border: 'border-yellow-500', iconBg: 'bg-yellow-50', iconText: 'text-yellow-600', backBg: 'from-yellow-900 to-slate-900' },
+                blue: { border: 'border-blue-500', iconBg: 'bg-blue-50', iconText: 'text-blue-600', backBg: 'from-blue-900 to-slate-900' },
+                emerald: { border: 'border-emerald-500', iconBg: 'bg-emerald-50', iconText: 'text-emerald-600', backBg: 'from-emerald-900 to-slate-900' },
+                indigo: { border: 'border-indigo-500', iconBg: 'bg-indigo-50', iconText: 'text-indigo-600', backBg: 'from-indigo-900 to-slate-900' },
+            };
+            const theme = colors[themeColor] || colors.blue;
+
+            return (
+                <div className="group perspective-1000 w-full h-80 md:h-72 cursor-pointer" onClick={() => setIsFlipped(!isFlipped)}>
+                    <div className={`flip-card-inner relative w-full h-full shadow-lg rounded-2xl ${isFlipped ? 'flipped' : ''}`}>
+                        {/* Front Side */}
+                        <div className={`absolute w-full h-full backface-hidden bg-white rounded-2xl p-6 md:p-8 flex flex-col items-center justify-center border-t-4 ${theme.border} hover:bg-slate-50 transition-colors`}>
+                            <div className={`p-4 rounded-full mb-4 ${theme.iconBg} ${theme.iconText}`}>
+                                {icon}
+                            </div>
+                            <h3 className="text-xl font-bold text-slate-800 mb-3 text-center">{title}</h3>
+                            <p className="text-slate-500 text-center text-sm leading-relaxed">{frontText}</p>
+                            <span className="mt-auto text-xs font-semibold text-indigo-500 flex items-center bg-indigo-50 px-3 py-1 rounded-full opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                                <InfoIcon className="w-3 h-3 mr-1"/> Tap for Impact
+                            </span>
+                        </div>
+
+                        {/* Back Side */}
+                        <div className={`absolute w-full h-full backface-hidden rounded-2xl p-6 md:p-8 rotate-y-180 flex flex-col items-center justify-center text-white bg-gradient-to-br ${theme.backBg} shadow-inner`}>
+                            <div className="absolute top-4 right-4 text-white/50 hover:text-white">
+                                <CloseIcon className="w-5 h-5"/>
+                            </div>
+                            <h4 className="font-bold text-lg mb-4 border-b border-white/20 pb-2 w-full text-center">Solution</h4>
+                            <p className="text-sm leading-relaxed text-center text-slate-100 font-medium">
+                                {backText}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Interactive Solution Card
+        const SolutionCard = ({ title, badge, desc, items, color, detailText }) => {
+            const [showDetail, setShowDetail] = useState(false);
+            return (
+                <div className="bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200 transition-all hover:shadow-xl">
+                    <div className={`h-2 ${color === 'blue' ? 'bg-blue-600' : color === 'violet' ? 'bg-violet-600' : 'bg-orange-500'}`}></div>
+                    <div className="p-6">
+                        <div className="flex flex-col md:flex-row justify-between items-start mb-4">
+                            <h3 className="text-xl font-bold text-slate-900 mb-2 md:mb-0">{title}</h3>
+                            <span className={`${color === 'blue' ? 'bg-blue-100 text-blue-800' : color === 'violet' ? 'bg-violet-100 text-violet-800' : 'bg-orange-100 text-orange-800'} text-xs font-bold px-2 py-1 rounded`}>{badge}</span>
+                        </div>
+                        <p className="text-slate-600 text-sm mb-4">{desc}</p>
+                        <ul className="space-y-2 text-sm text-slate-700 mb-4">
+                            {items.map((item, i) => (
+                                <li key={i} className="flex items-start">
+                                    <CheckCircle className={`w-4 h-4 mr-2 mt-0.5 flex-shrink-0 ${color === 'blue' ? 'text-blue-500' : color === 'violet' ? 'text-violet-500' : 'text-orange-500'}`}/>
+                                    <span dangerouslySetInnerHTML={{__html: item}}></span>
+                                </li>
+                            ))}
+                        </ul>
+                        <button 
+                            onClick={() => setShowDetail(!showDetail)}
+                            className={`w-full py-2 rounded text-sm font-semibold transition-colors ${showDetail ? 'bg-gray-100 text-gray-600' : (color === 'blue' ? 'bg-blue-50 text-blue-600 hover:bg-blue-100' : color === 'violet' ? 'bg-violet-50 text-violet-600 hover:bg-violet-100' : 'bg-orange-50 text-orange-600 hover:bg-orange-100')}`}
+                        >
+                            {showDetail ? 'Hide Details' : 'See Mechanics'}
+                        </button>
+                        {showDetail && (
+                            <div className="mt-4 pt-4 border-t border-gray-100 text-xs text-gray-500 bg-gray-50 -mx-6 -mb-6 p-6 animate-fade-in">
+                                <p>{detailText}</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // Tech Simulation Component
+        const TechSimulation = () => {
+            const [step, setStep] = useState(1);
+            const [progress, setProgress] = useState(0);
+
+            const startScan = () => {
+                setStep(2);
+                let p = 0;
+                const interval = setInterval(() => {
+                    p += 5;
+                    setProgress(p);
+                    if (p >= 100) {
+                        clearInterval(interval);
+                        setTimeout(() => setStep(3), 600);
+                    }
+                }, 50);
+            };
+
+            const reset = () => { setStep(1); setProgress(0); };
+
+            return (
+                <div className="bg-slate-900 rounded-2xl border border-slate-700 p-6 shadow-2xl relative overflow-hidden">
+                    {/* Background Grid Pattern */}
+                    <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
+                    
+                    <div className="relative z-10">
+                        <div className="flex justify-between items-center mb-6">
+                            <h4 className="text-indigo-400 font-bold uppercase tracking-widest text-xs flex items-center">
+                                <Camera className="w-4 h-4 mr-2"/> Agri-OS Vision Engine
+                            </h4>
+                            <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-1 rounded border border-slate-700">v2.4.1 Live</span>
+                        </div>
+
+                        <div className="space-y-4">
+                            {/* Step 1: Upload */}
+                            <div className={`transition-all duration-500 ${step === 1 ? 'opacity-100 translate-x-0' : 'opacity-50 translate-x-[-10px] pointer-events-none'}`}>
+                                <div className="bg-slate-800 p-4 rounded-lg border border-slate-600 flex items-center justify-between">
+                                    <div>
+                                        <div className="text-sm font-bold text-white mb-1">Task: Apply Fertilizer</div>
+                                        <div className="text-xs text-slate-400">Proof: Packet + Field</div>
+                                    </div>
+                                    {step === 1 ? (
+                                        <button onClick={startScan} className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors">
+                                            Snap Photo
+                                        </button>
+                                    ) : (
+                                        <div className="bg-emerald-500/20 text-emerald-400 p-1 rounded-full"><CheckCircle className="w-5 h-5"/></div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Step 2: AI Analysis */}
+                            {step >= 2 && (
+                                <div className="bg-slate-800 p-4 rounded-lg border border-slate-600 animate-fade-in-up">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="text-xs font-bold text-indigo-300">Analysis in Progress...</span>
+                                        <span className="text-xs text-white font-mono">{progress}%</span>
+                                    </div>
+                                    <div className="w-full bg-slate-900 rounded-full h-2 overflow-hidden">
+                                        <div className="bg-indigo-500 h-full transition-all duration-100 ease-linear" style={{width: `${progress}%`}}></div>
+                                    </div>
+                                    <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar">
+                                        <span className="text-[10px] bg-slate-900 text-slate-400 px-2 py-1 rounded whitespace-nowrap">HSV Color Space</span>
+                                        <span className="text-[10px] bg-slate-900 text-slate-400 px-2 py-1 rounded whitespace-nowrap">Feature Matching</span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Step 3: Success */}
+                            {step === 3 && (
+                                <div className="bg-emerald-900/30 border border-emerald-500/50 p-4 rounded-lg text-center animate-fade-in-up">
+                                    <div className="text-emerald-400 font-bold text-sm mb-1 flex items-center justify-center">
+                                        <Unlock className="w-4 h-4 mr-2"/> UNLOCKED
+                                    </div>
+                                    <p className="text-xs text-emerald-200 mb-3">Protocol Verified. 50 Credits added.</p>
+                                    <button onClick={reset} className="text-[10px] text-slate-400 hover:text-white underline">Reset Demo</button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const ProfitCalculator = () => {
+            const [acres, setAcres] = useState(2);
+            const [viewMode, setViewMode] = useState('chart'); // 'chart' or 'table'
+            
+            const incomeTrad = 100000;
+            const incomeSCP = 224000;
+            
+            return (
+                <div className="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-slate-100">
+                    <div className="flex flex-col md:flex-row justify-between items-center mb-8">
+                        <div className="mb-4 md:mb-0 text-center md:text-left">
+                            <h3 className="text-xl font-bold text-slate-900">Profit Simulator</h3>
+                            <p className="text-sm text-slate-500">Estimate your earnings with Deenor Agro.</p>
+                        </div>
+                        <div className="flex bg-slate-100 p-1 rounded-lg">
+                            <button onClick={()=>setViewMode('chart')} className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${viewMode==='chart' ? 'bg-white shadow text-indigo-600' : 'text-slate-500'}`}>Visual</button>
+                            <button onClick={()=>setViewMode('table')} className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${viewMode==='table' ? 'bg-white shadow text-indigo-600' : 'text-slate-500'}`}>Data</button>
+                        </div>
+                    </div>
+
+                    <div className="mb-8">
+                        <label className="flex justify-between text-sm font-semibold text-slate-700 mb-4">
+                            <span>Land Size</span>
+                            <span className="text-indigo-600 bg-indigo-50 px-3 py-1 rounded-lg border border-indigo-100">{acres} Acres</span>
+                        </label>
+                        <input 
+                            type="range" min="1" max="10" step="0.5" value={acres} 
+                            onChange={(e) => setAcres(e.target.value)} className="w-full"
+                        />
+                    </div>
+
+                    {viewMode === 'chart' ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                                <p className="text-xs text-slate-500 uppercase font-bold tracking-wider mb-2">Traditional</p>
+                                <p className="text-2xl font-bold text-slate-600">₹{(acres * incomeTrad).toLocaleString('en-IN')}</p>
+                                <div className="w-full bg-slate-200 h-2 mt-3 rounded-full overflow-hidden">
+                                    <div className="bg-slate-400 h-full" style={{width: '45%'}}></div>
+                                </div>
+                            </div>
+                            <div className="p-5 rounded-xl bg-indigo-50 border border-indigo-100 text-center relative overflow-hidden ring-2 ring-indigo-500 ring-offset-2">
+                                <div className="absolute top-0 right-0 bg-indigo-500 text-white text-[10px] px-2 py-1 rounded-bl-lg font-bold">Projected</div>
+                                <p className="text-xs text-indigo-600 uppercase font-bold tracking-wider mb-2">SCPaaS Model</p>
+                                <p className="text-3xl font-black text-indigo-700">₹{(acres * incomeSCP).toLocaleString('en-IN')}</p>
+                                <div className="w-full bg-indigo-200 h-2 mt-3 rounded-full overflow-hidden">
+                                    <div className="bg-indigo-600 h-full" style={{width: '100%'}}></div>
+                                </div>
+                                <p className="text-xs text-emerald-600 font-bold mt-2 flex justify-center items-center">
+                                    <TrendingUp className="w-3 h-3 mr-1"/> 2.2x Income
+                                </p>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+                            <table className="w-full text-sm text-left">
+                                <thead className="bg-slate-100 text-slate-500 font-semibold">
+                                    <tr><th className="p-3">Metric</th><th className="p-3 text-right">Value (₹)</th></tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200">
+                                    <tr><td className="p-3">Gross Revenue</td><td className="p-3 text-right font-bold">{(acres * 266000).toLocaleString('en-IN')}</td></tr>
+                                    <tr><td className="p-3 text-slate-500">Input Costs</td><td className="p-3 text-right text-red-500">-{(acres * 42000).toLocaleString('en-IN')}</td></tr>
+                                    <tr className="bg-indigo-50"><td className="p-3 font-bold text-indigo-900">Net Profit</td><td className="p-3 text-right font-bold text-indigo-700">{(acres * incomeSCP).toLocaleString('en-IN')}</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const AccordionItem = ({ title, date, colorClass, borderClass, children }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const itemRef = useRef(null);
+
+            const toggle = () => {
+                setIsOpen(!isOpen);
+                if (!isOpen && itemRef.current) {
+                    setTimeout(() => {
+                        itemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 100);
+                }
+            };
+
+            return (
+                <div ref={itemRef} className="relative pl-8 group mb-6">
+                    <div className={`absolute -left-3.5 top-6 h-7 w-7 rounded-full border-4 border-white shadow-md transition-colors duration-300 ${isOpen ? colorClass : 'bg-gray-300'}`}></div>
+                    <div 
+                        className={`bg-white rounded-xl shadow-sm border border-slate-200 transition-all cursor-pointer overflow-hidden ${isOpen ? 'ring-2 ring-opacity-50 ring-offset-2 ' + borderClass : 'hover:border-slate-300'}`}
+                        onClick={toggle}
+                    >
+                        <div className="p-5 flex justify-between items-center">
+                            <div>
+                                <span className={`font-bold tracking-widest text-[10px] uppercase px-2 py-1 rounded ${isOpen ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-500'}`}>{date}</span>
+                                <h3 className={`text-lg font-bold mt-2 ${isOpen ? 'text-slate-900' : 'text-slate-600'}`}>{title}</h3>
+                            </div>
+                            <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform duration-300 ${isOpen ? 'rotate-180 text-blue-600' : ''}`}/>
+                        </div>
+                        <div className={`transition-all duration-500 ease-in-out overflow-hidden ${isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
+                            <div className="px-5 pb-5 border-t border-slate-100 pt-4 bg-slate-50/50">
+                                {children}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- INFOGRAPHIC VIEW COMPONENT ---
+        const InfographicView = ({ onBack }) => {
+            const chartEconomicsRef = useRef(null);
+            const chartReputationRef = useRef(null);
+            const chartProblemRef = useRef(null);
+            
+            // Instances refs to clean up charts
+            const economicsInstance = useRef(null);
+            const reputationInstance = useRef(null);
+            const problemInstance = useRef(null);
+
+            useEffect(() => {
+                const commonOptions = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+                        tooltip: {
+                            backgroundColor: 'rgba(17, 24, 39, 0.9)',
+                            padding: 10,
+                            cornerRadius: 4,
+                            callbacks: {
+                                title: (items) => {
+                                    const label = items[0].chart.data.labels[items[0].dataIndex];
+                                    return Array.isArray(label) ? label.join(' ') : label;
+                                }
+                            }
+                        }
+                    }
+                };
+
+                // Chart 1: Unit Economics
+                if (chartEconomicsRef.current) {
+                    const ctx = chartEconomicsRef.current.getContext('2d');
+                    economicsInstance.current = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Input Costs', 'Net Income'],
+                            datasets: [
+                                {
+                                    label: 'Traditional',
+                                    data: [50000, 100000],
+                                    backgroundColor: '#9CA3AF',
+                                    borderRadius: 4
+                                },
+                                {
+                                    label: 'SCPaaS (Model B)',
+                                    data: [42000, 224000],
+                                    backgroundColor: ['#10B981', '#059669'],
+                                    borderRadius: 4
+                                }
+                            ]
+                        },
+                        options: {
+                            ...commonOptions,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { callback: (val) => '₹' + val/1000 + 'k' }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // Chart 2: Reputation
+                if (chartReputationRef.current) {
+                    const ctx = chartReputationRef.current.getContext('2d');
+                    reputationInstance.current = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: ['S1', 'S2', 'S3', 'S4', 'S5'],
+                            datasets: [
+                                {
+                                    label: 'Reputation Score',
+                                    data: [50, 65, 80, 90, 98],
+                                    borderColor: '#059669',
+                                    backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                                    fill: true,
+                                    tension: 0.4,
+                                    yAxisID: 'y'
+                                },
+                                {
+                                    label: 'Interest Rate %',
+                                    data: [24, 18, 12, 5, 0],
+                                    borderColor: '#DC2626',
+                                    borderDash: [5, 5],
+                                    tension: 0.4,
+                                    yAxisID: 'y1'
+                                }
+                            ]
+                        },
+                        options: {
+                            ...commonOptions,
+                            interaction: { mode: 'index', intersect: false },
+                            scales: {
+                                y: { display: false, min: 0, max: 100 },
+                                y1: { display: true, position: 'right', min: 0, max: 30 }
+                            }
+                        }
+                    });
+                }
+
+                // Chart 3: Problem Donut
+                if (chartProblemRef.current) {
+                    const ctx = chartProblemRef.current.getContext('2d');
+                    problemInstance.current = new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Genuine', 'Fake/Counterfeit'],
+                            datasets: [{
+                                data: [70, 30],
+                                backgroundColor: ['#E5E7EB', '#EF4444'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            ...commonOptions,
+                            cutout: '70%',
+                            plugins: { legend: { display: false }, tooltip: { enabled: false } }
+                        }
+                    });
+                }
+
+                // Cleanup
+                return () => {
+                    if (economicsInstance.current) economicsInstance.current.destroy();
+                    if (reputationInstance.current) reputationInstance.current.destroy();
+                    if (problemInstance.current) problemInstance.current.destroy();
+                };
+            }, []);
+
+            return (
+                <div className="bg-gray-50 min-h-screen pb-12 animate-fade-in">
+                    {/* Header */}
+                    <header className="bg-white border-b-4 border-emerald-600 shadow-sm sticky top-0 z-50">
+                        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+                            <div>
+                                <h1 className="text-xl md:text-3xl font-black text-blue-900 tracking-tighter">FARM-IN-A-BOX</h1>
+                                <p className="text-emerald-700 text-xs md:text-sm font-bold">Standardized Cultivation Protocols as a Service (SCPaaS)</p>
+                            </div>
+                            <button 
+                                onClick={onBack}
+                                className="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-4 rounded text-sm transition-colors"
+                            >
+                                Back to Proposal
+                            </button>
+                        </div>
+                    </header>
+
+                    <div className="max-w-7xl mx-auto px-4 py-8">
+                        <div className="text-right mb-6">
+                            <div className="text-sm font-semibold text-gray-500">PROJECT DATA SNAPSHOT</div>
+                            <div className="text-xs text-gray-400">Based on Pilot Projections (Erode, TN)</div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                            {/* LEFT COLUMN: Flowcharts - Span 7 */}
+                            <div className="md:col-span-7 space-y-6">
+                                
+                                {/* SECTION 1: BUSINESS MODEL FLOW */}
+                                <section className="bg-white rounded-xl shadow-lg p-6 border-t-8 border-blue-800">
+                                    <h2 className="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                                        <span className="bg-blue-800 text-white w-8 h-8 flex items-center justify-center rounded-full mr-3 text-sm">1</span>
+                                        The Franchise Ecosystem
+                                    </h2>
+                                    
+                                    <div className="flex flex-col md:flex-row justify-between gap-2">
+                                        {/* Node 1 */}
+                                        <div className="flow-box input w-full md:w-1/4 border-amber-600">
+                                            <div className="font-bold text-amber-600">FRANCHISOR</div>
+                                            <div className="text-xs text-gray-500 mt-1">Provides:</div>
+                                            <ul className="text-xs text-left list-disc list-inside mt-1">
+                                                <li>Standard SOPs</li>
+                                                <li>Genuine Inputs</li>
+                                                <li>Buy-Back Guarantee</li>
+                                            </ul>
+                                        </div>
+
+                                        <div className="h-flow-connector h-flow-arrow hidden md:block"></div>
+                                        <div className="connector-v arrow-down md:hidden"></div>
+
+                                        {/* Node 2 */}
+                                        <div className="flow-box action w-full md:w-1/4 border-green-600">
+                                            <div className="font-bold text-green-600">FARMER</div>
+                                            <div className="text-xs text-gray-500 mt-1">Provides:</div>
+                                            <ul className="text-xs text-left list-disc list-inside mt-1">
+                                                <li>Land</li>
+                                                <li>Labor</li>
+                                                <li>Compliance (App)</li>
+                                            </ul>
+                                        </div>
+
+                                        <div className="h-flow-connector h-flow-arrow hidden md:block"></div>
+                                        <div className="connector-v arrow-down md:hidden"></div>
+
+                                        {/* Node 3 */}
+                                        <div className="flow-box action w-full md:w-1/4 border-blue-600">
+                                            <div className="font-bold text-blue-600">LOGISTICS</div>
+                                            <div className="text-xs text-gray-500 mt-1">"Milk Run" Model</div>
+                                            <div className="text-xs bg-blue-50 p-1 mt-1 rounded">Daily Aggregation Truck</div>
+                                        </div>
+
+                                        <div className="h-flow-connector h-flow-arrow hidden md:block"></div>
+                                        <div className="connector-v arrow-down md:hidden"></div>
+
+                                        {/* Node 4 */}
+                                        <div className="flow-box outcome w-full md:w-1/4 border-emerald-700 bg-emerald-50">
+                                            <div className="font-bold text-emerald-700">MARKET</div>
+                                            <div className="text-xs text-gray-500 mt-1">Export / Retail</div>
+                                            <div className="text-xs bg-white p-1 mt-1 rounded font-bold border border-emerald-200">Premium Price</div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* SECTION 2: PHOTO-LOCK ALGORITHM FLOW */}
+                                <section className="bg-white rounded-xl shadow-lg p-6 border-t-8 border-emerald-600">
+                                    <h2 className="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                                        <span className="bg-emerald-600 text-white w-8 h-8 flex items-center justify-center rounded-full mr-3 text-sm">2</span>
+                                        The "Photo-Lock" Compliance Logic
+                                    </h2>
+
+                                    <div className="max-w-md mx-auto">
+                                        <div className="flow-box action">
+                                            <div className="font-bold">START: App Notification</div>
+                                            <div className="text-xs">Instruction: "Apply Fertilizer A"</div>
+                                        </div>
+
+                                        <div className="connector-v arrow-down"></div>
+
+                                        <div className="flow-box bg-gray-50">
+                                            <div className="font-bold text-gray-600">STATE: Protocol Locked 🔒</div>
+                                            <div className="text-xs">Farmer cannot access credit or next step</div>
+                                        </div>
+
+                                        <div className="connector-v arrow-down"></div>
+
+                                        <div className="flow-box input">
+                                            <div className="font-bold">INPUT: Upload Photo</div>
+                                            <div className="text-xs">Evidence: Empty Packet + Treated Field</div>
+                                        </div>
+
+                                        <div className="connector-v"></div>
+
+                                        <div className="decision-wrapper">
+                                            <div className="decision-diamond"></div>
+                                            <div className="decision-text">AI CHECK:<br/>Valid?</div>
+                                        </div>
+
+                                        <div className="flex justify-between w-full -mt-4 relative z-0">
+                                            <div className="w-1/2 pr-8 text-right relative">
+                                                <div className="border-t-2 border-l-2 border-red-400 h-16 rounded-tl-xl absolute left-0 w-[calc(50%-40px)] top-[50px] transform translate-x-full"></div>
+                                                <div className="flow-box border-red-400 text-red-600 mt-16 w-32 inline-block relative z-10">
+                                                    <span className="font-bold text-xs">REJECT</span><br/>
+                                                    <span className="text-[10px]">Retry Task</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="w-1/2 pl-8 text-left relative">
+                                                <div className="border-t-2 border-r-2 border-emerald-400 h-16 rounded-tr-xl absolute right-0 w-[calc(50%-40px)] top-[50px] transform -translate-x-full"></div>
+                                                <div className="flow-box outcome mt-16 w-32 inline-block relative z-10">
+                                                    <span className="font-bold text-xs">SUCCESS</span><br/>
+                                                    <span className="text-[10px]">Unlock Credit</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                </section>
+                            </div>
+
+                            {/* RIGHT COLUMN: The Data (Charts) - Span 5 */}
+                            <div className="md:col-span-5 space-y-6">
+
+                                {/* DATA 1: UNIT ECONOMICS */}
+                                <section className="bg-white rounded-xl shadow-lg p-6">
+                                    <h3 className="font-bold text-gray-700 mb-2">💰 Unit Economics (Per Acre)</h3>
+                                    <p className="text-xs text-gray-500 mb-4">SCPaaS Model B (Turmeric) vs Traditional</p>
+                                    <div className="chart-container" style={{height: '250px'}}>
+                                        <canvas ref={chartEconomicsRef}></canvas>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2 mt-4 text-center">
+                                        <div className="bg-emerald-50 p-2 rounded">
+                                            <div className="text-lg font-bold text-emerald-700">+77%</div>
+                                            <div className="text-xs text-gray-500">Revenue</div>
+                                        </div>
+                                        <div className="bg-blue-50 p-2 rounded">
+                                            <div className="text-lg font-bold text-blue-700">&gt;2x</div>
+                                            <div className="text-xs text-gray-500">Net Income</div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* DATA 2: REPUTATION VS CREDIT */}
+                                <section className="bg-white rounded-xl shadow-lg p-6">
+                                    <h3 className="font-bold text-gray-700 mb-2">📉 The "CIBIL for Farmers"</h3>
+                                    <p className="text-xs text-gray-500 mb-4">High Compliance = Zero Interest Loans</p>
+                                    <div className="chart-container" style={{height: '200px'}}>
+                                        <canvas ref={chartReputationRef}></canvas>
+                                    </div>
+                                </section>
+
+                                {/* DATA 3: PROBLEM CONTEXT */}
+                                <section className="bg-white rounded-xl shadow-lg p-6">
+                                    <h3 className="font-bold text-gray-700 mb-2">⚠️ The Counterfeit Crisis</h3>
+                                    <div className="flex items-center">
+                                        <div className="w-1/2 h-32 relative">
+                                            <canvas ref={chartProblemRef}></canvas>
+                                        </div>
+                                        <div className="w-1/2 pl-4">
+                                            <div className="text-3xl font-black text-red-500">30%</div>
+                                            <div className="text-sm font-bold text-gray-600 leading-tight">Inputs are Fake</div>
+                                            <div className="text-xs text-gray-400 mt-1">Causes immediate crop failure.</div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* DATA 4: YIELD COMPARISON */}
+                                <section className="bg-blue-900 rounded-xl shadow-lg p-6 text-white">
+                                    <div className="flex justify-between items-end">
+                                        <div>
+                                            <div className="text-xs opacity-75">YIELD (Quintals/Acre)</div>
+                                            <div className="text-4xl font-bold text-emerald-400 mt-1">28Q</div>
+                                            <div className="text-sm">with SCPaaS</div>
+                                        </div>
+                                        <div className="text-right">
+                                            <div className="text-2xl font-bold text-gray-400">20Q</div>
+                                            <div className="text-xs opacity-75">Traditional</div>
+                                        </div>
+                                    </div>
+                                    <div className="w-full bg-blue-800 h-2 rounded-full mt-4">
+                                        <div className="bg-emerald-400 h-2 rounded-full" style={{width: '100%'}}></div>
+                                    </div>
+                                    <div className="mt-2 text-xs text-emerald-300 text-center font-bold">+40% YIELD INCREASE</div>
+                                </section>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const MainApp = () => {
+            const [view, setView] = useState('hero');
+            const [activeSection, setActiveSection] = useState('executive');
+
+            // Scroll Spy Logic
+            useEffect(() => {
+                if (view !== 'proposal') return;
+                const handleScroll = () => {
+                    const sections = ['executive', 'problem', 'solution', 'tech', 'roadmap', 'financials', 'sdgs'];
+                    for (const section of sections) {
+                        const el = document.getElementById(section);
+                        if (el) {
+                            const rect = el.getBoundingClientRect();
+                            if (rect.top >= 0 && rect.top <= 300) {
+                                setActiveSection(section);
+                                break;
+                            }
+                        }
+                    }
+                };
+                window.addEventListener('scroll', handleScroll);
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, [view]);
+
+            if (view === 'hero') return <Hero onViewProposal={() => setView('proposal')} onViewInfographic={() => setView('infographic')} />;
+            
+            if (view === 'infographic') {
+                return (
+                    <InfographicView onBack={() => setView('hero')} />
+                );
+            }
+
+            return (
+                <div className="bg-slate-50 min-h-screen">
+                    <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 shadow-sm">
+                        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+                            <div className="flex items-center cursor-pointer flex-shrink-0" onClick={() => setView('hero')}>
+                                <div className="bg-emerald-100 p-1.5 rounded-lg mr-2"><Sprout className="w-5 h-5 text-emerald-600"/></div>
+                                <span className="font-bold text-lg text-slate-900 tracking-tight">Deenor Agro</span>
+                            </div>
+                            
+                            {/* Horizontal Scrolling Menu for Mobile */}
+                            <div className="flex-1 overflow-x-auto no-scrollbar mx-2 sm:mx-4">
+                                <div className="flex space-x-2 sm:space-x-1 bg-slate-100 p-1 rounded-full w-max">
+                                    {['Executive', 'Problem', 'Solution', 'Tech', 'Roadmap', 'Financials', 'SDGs'].map(item => (
+                                        <a 
+                                            key={item} 
+                                            href={`#${item.toLowerCase()}`}
+                                            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${activeSection === item.toLowerCase() ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
+                                        >
+                                            {item}
+                                        </a>
+                                    ))}
+                                </div>
+                            </div>
+                            
+                            <button onClick={() => setView('infographic')} className="hidden sm:block text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors whitespace-nowrap">
+                                Charts
+                            </button>
+                             {/* Mobile Chart Icon */}
+                            <button onClick={() => setView('infographic')} className="sm:hidden text-indigo-600 bg-indigo-50 p-2 rounded-lg hover:bg-indigo-100 ml-2">
+                                <PieChartIcon className="w-5 h-5"/>
+                            </button>
+                        </div>
+                    </nav>
+
+                    <div className="max-w-6xl mx-auto px-4 py-8 md:py-12 space-y-24 md:space-y-32">
+                        
+                        {/* EXECUTIVE */}
+                        <section id="executive" className="animate-fade-in-up">
+                            <div className="text-center max-w-3xl mx-auto mb-12 md:mb-16">
+                                <span className="text-indigo-600 font-bold tracking-wider uppercase text-xs mb-2 block">Executive Summary</span>
+                                <h2 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 mb-4 md:mb-6 leading-tight">From <span className="text-indigo-600">Gambling</span> to <span className="text-emerald-600">Manufacturing</span></h2>
+                                <p className="text-base md:text-lg text-slate-600">
+                                    A radical paradigm shift. We decouple land ownership from operational efficiency, treating the farm as a franchise unit and the protocol as the product.
+                                </p>
+                            </div>
+                            <div className="grid md:grid-cols-3 gap-6">
+                                <ExecCard 
+                                    color="blue"
+                                    icon={<Users/>}
+                                    title="The Scale Trap"
+                                    shortDesc="Solving inefficiency of <2ha landholdings."
+                                    fullDesc="Fragmentation prevents mechanization and logistics leverage. We aggregate small farms into 'Virtual Large Farms' to restore economies of scale."
+                                />
+                                <ExecCard 
+                                    color="indigo"
+                                    icon={<ShieldCheck/>}
+                                    title="Genetic Purity"
+                                    shortDesc="Eliminating the 30% counterfeit market."
+                                    fullDesc="A closed-loop supply chain ensures only certified seeds and chemicals reach the soil, preventing biological failure before the season starts."
+                                />
+                                <ExecCard 
+                                    color="emerald"
+                                    icon={<DollarSign/>}
+                                    title="Financial Inclusion"
+                                    shortDesc="Making 'Invisible Farmers' bankable."
+                                    fullDesc="We use behavioral Reputation Scores instead of land titles to underwrite credit, finally allowing tenant farmers to access low-interest capital."
+                                />
+                            </div>
+                        </section>
+
+                        {/* PROBLEM */}
+                        <section id="problem">
+                            <div className="flex items-center mb-6 md:mb-8 pb-4 border-b border-slate-200">
+                                <div className="bg-red-100 p-2 rounded-lg mr-4"><AlertTriangle className="w-6 h-6 text-red-600"/></div>
+                                <h2 className="text-2xl md:text-3xl font-bold text-slate-900">The Problem Atlas</h2>
+                            </div>
+                            <div className="grid md:grid-cols-2 gap-8">
+                                <div className="space-y-6">
+                                    <FlipCard 
+                                        themeColor="red" icon={<Target className="w-8 h-8"/>} 
+                                        title="Genetic Dilution" 
+                                        frontText="30% of market inputs are fake. Crop failure is guaranteed before sowing." 
+                                        backText="Counterfeit seeds limit yield potential regardless of farmer effort. Our closed-loop supply chain guarantees genetic integrity." 
+                                    />
+                                    <FlipCard 
+                                        themeColor="orange" icon={<Truck className="w-8 h-8"/>} 
+                                        title="First Mile Failure" 
+                                        frontText="Small farmers cannot 'fill a truck', leading to distress selling at the farm gate." 
+                                        backText="Individual farmers lack bargaining power. Our 'Milk Run' logistics aggregate small volumes from multiple farms to fill trucks and bypass intermediaries." 
+                                    />
+                                    <FlipCard 
+                                        themeColor="yellow" icon={<Users className="w-8 h-8"/>} 
+                                        title="The Invisible Farmer" 
+                                        frontText="No land title = No bank credit. Forced into 60% interest loans." 
+                                        backText="Tenant farmers are excluded from formal banking. We use digital Reputation Scores based on protocol compliance to underwrite credit, bypassing the need for land titles." 
+                                    />
+                                </div>
+                                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-8 flex items-center justify-center overflow-x-auto">
+                                    <MermaidDiagram chart={`
+                                        graph TD
+                                        A[Small Land] -->|No Machines| B(High Cost)
+                                        A -->|Low Volume| C(Distress Sale)
+                                        D[Fake Seeds] -->|Bio Failure| E(Low Yield)
+                                        F[No Title] -->|No Credit| G(Usurious Debt)
+                                        B & C & E & G --> H{POVERTY TRAP}
+                                        style H fill:#ef4444,stroke:#333,stroke-width:2px,color:white
+                                    `}/>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* SOLUTION ECOSYSTEM (ADDED BACK) */}
+                        <section id="solution" className="scroll-mt-24">
+                            <div className="mb-8 md:mb-12 text-center">
+                                <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-2 md:mb-4">The SCPaaS Ecosystem</h2>
+                                <p className="text-sm md:text-base text-slate-500">Three distinct models to address different crop typologies.</p>
+                            </div>
+                            <div className="mb-8 md:mb-10 overflow-x-auto">
+                                <MermaidDiagram chart={`
+                                    graph LR
+                                        subgraph "The Franchisor (You)"
+                                        A[SOP 'Recipe'] 
+                                        B[Guaranteed Inputs]
+                                        C[Market Linkage]
+                                        end
+                                        subgraph "The Franchisee (Farmer)"
+                                        D[Land]
+                                        E[Labor]
+                                        F[Compliance]
+                                        end
+                                        A -->|Digital Push via App| F
+                                        B -->|Closed Loop Supply| D
+                                        F -->|Photo Verification| H{Quality Check}
+                                        H -->|Pass| I[Premium Payment]
+                                        D -->|Harvest| G[Milk Run Logistics]
+                                        G -->|Bulk Transport| K[Retail/Export]
+                                        C --> K
+                                        style B fill:#dbeafe,stroke:#1e40af
+                                        style F fill:#ede9fe,stroke:#5b21b6
+                                `} />
+                            </div>
+                            <div className="grid lg:grid-cols-3 gap-6 md:gap-8">
+                                <SolutionCard 
+                                    title="Model A" badge="Uber for Farms" color="blue"
+                                    desc="Farmer retains ownership but follows our OS. We aggregate buying power."
+                                    items={["<strong>Crops:</strong> Rice, Cotton, Wheat", "<strong>Tech:</strong> Milk Run Logistics"]}
+                                    detailText="We schedule harvest dates across a village cluster to ensure enough volume is generated on a specific day to fill a 10-ton truck, bypassing local aggregators."
+                                />
+                                <SolutionCard 
+                                    title="Model B" badge="Contract 2.0" color="violet"
+                                    desc="100% Buy-back guarantee. Demand-led production for export/retail."
+                                    items={["<strong>Crops:</strong> Gherkins, Turmeric", "<strong>Clause:</strong> Anti-Side Selling"]}
+                                    detailText="Inputs are provided on credit. The cost is deducted from the final payout. Smart Contracts automatically penalize side-selling by resetting the Reputation Score."
+                                />
+                                <SolutionCard 
+                                    title="Model C" badge="Cattle Hotel" color="orange"
+                                    desc="Standardized cattle sheds. Solving the stray cattle menace."
+                                    items={["<strong>Target:</strong> Peri-urban zones", "<strong>Revenue:</strong> Milk Subscriptions"]}
+                                    detailText="Urban users 'adopt' a cow via the app and get fresh milk. Waste is converted to biogas, creating a circular economy for the franchisee."
+                                />
+                            </div>
+                        </section>
+
+                        {/* TECH STACK (ADDED BACK) */}
+                        <section id="tech">
+                            <div className="bg-slate-900 rounded-3xl p-6 md:p-10 shadow-2xl relative overflow-hidden">
+                                <div className="absolute top-0 right-0 w-64 h-64 bg-violet-600 opacity-20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+                                <div className="flex items-center mb-6 md:mb-8 relative z-10"><Cpu className="h-8 w-8 md:h-10 md:w-10 text-violet-400 mr-4" /><h2 className="text-2xl md:text-3xl font-bold text-white">The "Agri-OS" Tech Stack</h2></div>
+                                <div className="grid lg:grid-cols-2 gap-8 md:gap-12 relative z-10">
+                                    <div>
+                                        <h3 className="text-lg md:text-xl font-bold mb-4 flex items-center text-blue-300"><Camera className="mr-2" />The "Photo-Lock" Compliance</h3>
+                                        <p className="text-sm md:text-base text-slate-300 mb-6 leading-relaxed">Traditional apps give advice. Agri-OS <strong>enforces</strong> it. The farmer receives a task ("Apply Fertilizer X"). The next step is <strong>LOCKED</strong>. To unlock it, they must upload a photo. Our Computer Vision AI verifies it instantly.</p>
+                                        <TechSimulation />
+                                        <div className="bg-white/5 p-4 rounded-xl backdrop-blur-sm border border-white/10 mt-6 overflow-x-auto">
+                                            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Logic Flow</h4>
+                                            <MermaidDiagram chart={`
+                                                graph TD
+                                                    A[Task: Plow Field] --> B{Locked}
+                                                    B -->|Upload Photo| C[AI Analysis]
+                                                    C -->|Brown Soil Detected| D[Unlock Next Task]
+                                                    C -->|Green Weeds Detected| E[Fail: Retry]
+                                                    style A fill:#fff,color:#000
+                                                    style B fill:#ef4444,stroke:#fff,color:#fff
+                                                    style D fill:#22c55e,stroke:#fff,color:#fff
+                                            `} />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <h3 className="text-lg md:text-xl font-bold mb-4 flex items-center text-violet-300"><Cpu className="mr-2" />Computer Vision Code (Edge AI)</h3>
+                                        <p className="text-slate-400 text-sm mb-4">Runs locally on the device to analyze soil color (Brown vs Green) using OpenCV.</p>
+                                        <div className="bg-black/50 p-4 rounded-xl font-mono text-xs text-green-400 overflow-x-auto border border-slate-700 shadow-inner mb-6">
+<pre>{`def verify_plowing_status(image_path):
+    img = cv2.imread(image_path)
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    # Define "Soil Brown" range
+    mask = cv2.inRange(hsv, lower_brown, upper_brown)
+    brown_pixels = cv2.countNonZero(mask)
+    if brown_pixels > threshold:
+        return "UNLOCK_SUCCESS"
+    return "FAIL_RETRY"`}</pre>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="bg-white/10 p-3 rounded border border-white/5"><h5 className="font-bold text-sm text-yellow-400 mb-1">IoT Irrigation</h5><p className="text-xs text-slate-400">Triggers pumps only when soil moisture &lt; 30%.</p></div>
+                                            <div className="bg-white/10 p-3 rounded border border-white/5"><h5 className="font-bold text-sm text-yellow-400 mb-1">Smart Contracts</h5><p className="text-xs text-slate-400">Blockchain ledger records "Reputation Score".</p></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* EXECUTION ROADMAP (ADDED BACK) */}
+                        <section id="roadmap" className="scroll-mt-24">
+                            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-8 md:mb-12 border-b-4 border-violet-500 inline-block">Execution Roadmap</h2>
+                            <div className="relative border-l-4 border-slate-200 ml-4 md:ml-12 space-y-4 pb-4">
+                                <AccordionItem title="Phase 1: The Pilot" date="Months 0-12" colorClass="bg-green-500" borderClass="ring-green-100">
+                                    <p className="text-slate-600 mt-2 text-sm mb-4"><strong>Region:</strong> Erode & Coimbatore (Turmeric/Gherkins).</p>
+                                    <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
+                                        <li>Onboard 50 "Lead Farmers" to prove yield delta.</li>
+                                        <li>Establish "Milk Run" logistics for weekly aggregation.</li>
+                                        <li>Deploy MVP of Agri-OS with Photo-Lock.</li>
+                                    </ul>
+                                </AccordionItem>
+                                <AccordionItem title="Phase 2: Tech Scaling" date="Months 12-24" colorClass="bg-yellow-400" borderClass="ring-yellow-100">
+                                    <p className="text-slate-600 mt-2 text-sm mb-4"><strong>Expansion:</strong> Theni & Hosur (Bananas/Veg).</p>
+                                    <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
+                                        <li>Launch "Drone Franchise" kits for rural youth.</li>
+                                        <li>Harvest data to refine N:P:K fertilizer ratios.</li>
+                                        <li>Reach 500 active franchisee farms.</li>
+                                    </ul>
+                                </AccordionItem>
+                                <AccordionItem title="Phase 3: National Expansion" date="Year 3+" colorClass="bg-blue-600" borderClass="ring-blue-100">
+                                    <p className="text-slate-600 mt-2 text-sm mb-4"><strong>Focus:</strong> Maharashtra (Cotton) & Punjab (Wheat).</p>
+                                    <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
+                                        <li>Solve Pink Bollworm resistance in Cotton belt.</li>
+                                        <li>Launch "One-Click Agri-Loans" with banking partners.</li>
+                                        <li>Master Franchise model for new states.</li>
+                                    </ul>
+                                </AccordionItem>
+                            </div>
+                        </section>
+
+                        {/* FINANCIALS */}
+                        <section id="financials">
+                            <div className="grid md:grid-cols-2 gap-8">
+                                <ProfitCalculator />
+                                <div className="space-y-6">
+                                    <div className="bg-indigo-600 rounded-2xl p-6 md:p-8 text-white shadow-lg">
+                                        <h3 className="text-xl md:text-2xl font-bold mb-6">The Double Bottom Line</h3>
+                                        <div className="space-y-6">
+                                            <div className="flex">
+                                                <div className="bg-indigo-500 p-2 rounded-lg mr-4 h-fit"><Droplets className="w-6 h-6 text-indigo-100"/></div>
+                                                <div>
+                                                    <h4 className="font-bold text-lg">Water Conservation</h4>
+                                                    <p className="text-indigo-200 text-sm">IoT IaaS reduces usage by 40% vs flood irrigation.</p>
+                                                </div>
+                                            </div>
+                                            <div className="flex">
+                                                <div className="bg-indigo-500 p-2 rounded-lg mr-4 h-fit"><Sprout className="w-6 h-6 text-indigo-100"/></div>
+                                                <div>
+                                                    <h4 className="font-bold text-lg">Soil Regeneration</h4>
+                                                    <p className="text-indigo-200 text-sm">Correcting N:P:K balance restores fertility.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="bg-yellow-50 border border-yellow-200 p-6 rounded-2xl">
+                                        <div className="flex items-center mb-2 text-yellow-700 font-bold">
+                                            <Lock className="w-5 h-5 mr-2"/>
+                                            Risk Mitigation
+                                        </div>
+                                        <p className="text-sm text-yellow-800 italic">
+                                            "The Franchisee grants Franchisor the 'First Right of Refusal'. Side-Selling triggers a 2x Input Cost penalty and resets Reputation Score."
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* SDGs */}
+                        <section id="sdgs" className="pb-20">
+                            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-8 md:mb-10">UN SDGs Alignment</h2>
+                            <div className="grid md:grid-cols-3 gap-6">
+                                <FlipCard themeColor="red" icon={<span className="font-black text-xl text-red-600">1</span>} title="No Poverty" frontText="Eradicate extreme poverty for all people everywhere." backText="We move subsistence farmers into the middle class by doubling net income through yield increases and direct market access." />
+                                <FlipCard themeColor="yellow" icon={<span className="font-black text-xl text-yellow-600">2</span>} title="Zero Hunger" frontText="Double agricultural productivity and incomes." backText="Standardized 'Recipe-based' farming prevents crop failure from pests and counterfeit seeds, stabilizing food production." />
+                                <FlipCard themeColor="blue" icon={<span className="font-black text-xl text-blue-600">8</span>} title="Decent Work" frontText="Promote inclusive and sustainable economic growth." backText="We formalize the informal sector by creating digital transaction histories for 'Invisible Farmers', integrating them into the banking system." />
+                                <FlipCard themeColor="orange" icon={<span className="font-black text-xl text-orange-600">9</span>} title="Innovation" frontText="Build resilient infrastructure and foster innovation." backText="Our 'Agri-OS' app serves as digital infrastructure, bridging high-tech agronomy with last-mile cultivators." />
+                                <FlipCard themeColor="yellow" icon={<span className="font-black text-xl text-yellow-600">12</span>} title="Consumption" frontText="Ensure sustainable consumption patterns." backText="'Photo-Lock' compliance ensures precise chemical dosage, preventing soil toxicity. Our cattle model creates closed-loop production." />
+                                <FlipCard themeColor="emerald" icon={<span className="font-black text-xl text-emerald-600">13</span>} title="Climate Action" frontText="Take urgent action to combat climate change." backText="Centralized R&D enables rapid adaptation to climate shocks by instantly updating protocols across the network." />
+                            </div>
+                        </section>
+
+                    </div>
+
+                    <footer className="bg-white border-t border-slate-200 py-12 text-center">
+                        <div className="inline-flex items-center justify-center p-2 mb-4 bg-emerald-50 rounded-lg">
+                            <Sprout className="w-6 h-6 text-emerald-600 mr-2" />
+                            <span className="font-bold text-slate-900">Deenor Agro Ltd</span>
+                        </div>
+                        <p className="text-slate-500 text-sm">© 2025 Farm-in-a-Box (SCPaaS). All Rights Reserved.</p>
+                        <p className="text-slate-400 text-xs mt-1">National Agritech Hackathon 2025 Submission</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<MainApp />);
+    </script>
+</body>
+</html>
